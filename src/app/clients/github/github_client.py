@@ -37,7 +37,7 @@ class GithubClient:
             config: Token and timeout. The token is consumed here and never logged.
             logger: Child logger named after this class.
             github: Pre-built SDK instance. Production leaves this unset; tests pass one
-                on an ``httpx.MockTransport`` so nothing binds a real socket.
+                on an ``httpx2.MockTransport`` so nothing binds a real socket.
         """
         self._logger: Final = logger
         self._exit_stack: Final = AsyncExitStack()

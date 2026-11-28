@@ -313,7 +313,7 @@ uv run pytest
 ```
 
 Three trees, one invocation. Layout under each tree mirrors `src/app/`. Unit tests stay offline
-(`httpx.MockTransport`). Integration and e2e call the real GitHub API and need a network; they
+(`httpx2.MockTransport`). Integration and e2e call the real GitHub API and need a network; they
 use `GITHUB_REPORT__TOKEN` when set. CI passes `${{ secrets.GITHUB_TOKEN }}` as that variable.
 
 ```bash

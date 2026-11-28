@@ -1,7 +1,7 @@
 """Shared GitHub Search API doubles for unit tests.
 
 The JSON is a real two-item search payload, trimmed of optional fields the SDK
-does not require. ``mock_github`` serves it over ``httpx.MockTransport`` so no
+does not require. ``mock_github`` serves it over ``httpx2.MockTransport`` so no
 test binds a socket or spends a search-rate-limit slot. ``build_client_factory``
 wraps that SDK in a real ``GithubClient``.
 """
@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
-import httpx
+import httpx2
 from githubkit import GitHub
 from githubkit.auth import TokenAuthStrategy, UnauthAuthStrategy
 
@@ -45,7 +45,7 @@ class MockGithub:
     """
 
     github: GitHub[Any]
-    requests: list[httpx.Request] = field(default_factory=lambda: [])
+    requests: list[httpx2.Request] = field(default_factory=lambda: [])
 
 
 def mock_github(
@@ -77,9 +77,9 @@ def mock_github(
     if search_body is None and incomplete_results is not None:
         body["incomplete_results"] = incomplete_results
 
-    requests: list[httpx.Request] = []
+    requests: list[httpx2.Request] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         """Route the two endpoints the client uses and record the request.
 
         Args:
@@ -91,15 +91,15 @@ def mock_github(
         requests.append(request)
         path = request.url.path
         if path.endswith(_RATE_LIMIT_PATH):
-            return httpx.Response(200, json=FAKE_RATE_LIMIT)
+            return httpx2.Response(200, json=FAKE_RATE_LIMIT)
         if path.endswith(_SEARCH_PATH):
-            return httpx.Response(search_status, json=body)
-        return httpx.Response(404, json={"message": "Not Found"})
+            return httpx2.Response(search_status, json=body)
+        return httpx2.Response(404, json={"message": "Not Found"})
 
     auth = TokenAuthStrategy(token) if token is not None else UnauthAuthStrategy()
     github = GitHub(
         auth,
-        async_transport=httpx.MockTransport(handler),
+        async_transport=httpx2.MockTransport(handler),
         http_cache=False,
         auto_retry=False,
     )

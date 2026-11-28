@@ -11,7 +11,7 @@ The test suite, split by how much of the real world a test is allowed to touch.
 
 | Path | What belongs there |
 | --- | --- |
-| [`unit/`](unit/README.md) | In-process tests. Dependencies are injected (buffers, temp files, `AsyncMock`, `httpx.MockTransport`). |
+| [`unit/`](unit/README.md) | In-process tests. Dependencies are injected (buffers, temp files, `AsyncMock`, `httpx2.MockTransport`). |
 | [`integration/`](integration/README.md) | A client or service against a real store or API. Needs a network. |
 | [`e2e/`](e2e/README.md) | The whole process, from `main` to its exit code. Needs a network. |
 

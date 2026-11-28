@@ -23,7 +23,7 @@ class GithubReportConfig(BaseModel):
             report that ever needs more adds ``githubkit``'s ``paginate`` in the client.
         TOKEN: Optional personal access token. Unauthenticated search allows 10
             requests a minute, authenticated 30. Never logged.
-        REQUEST_TIMEOUT_SECONDS: httpx timeout for every GitHub request. ``githubkit``
+        REQUEST_TIMEOUT_SECONDS: httpx2 timeout for every GitHub request. ``githubkit``
             defaults to no timeout at all, which would let a stalled connection hang the
             run forever.
         OUTPUT_DIR_PATH: Directory the CSV is written into. The dated filename is not
