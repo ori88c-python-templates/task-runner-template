@@ -1,6 +1,6 @@
 [project]
 name = "task-runner-template"
-version = "1.0.0"
+version = "1.0.1"
 description = "Python task-runner template for a scoped job that talks to async resources, which may include databases, blob storage, or message brokers: async client lifecycle, structured logging, and config, with the task written in TaskRunner.run()."
 readme = "README.md"
 license = "MIT"
