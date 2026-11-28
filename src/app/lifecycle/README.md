@@ -60,12 +60,18 @@ it is gone. Declare fields in `AppClients` in that same order, so the code reads
 
 Startup sits inside the same `try` as the run, so a client that fails to start still triggers
 teardown of the ones that did. Every client's `stop()` must therefore be safe when its `start()`
-never ran or failed. Give each `stop()` its own `try` / `finally` in
-`_teardown_by_reverse_topological_order`, so one failure does not leak the rest. The demo starts
-`GithubClient` (rate-limit probe) on the way in and stops it in teardown after the run returns.
+never ran or failed.
 
-The log manager is flushed last. Everything else logs through it, so draining it earlier would
-discard the records written during the rest of the shutdown.
+Each close is independent. A `stop()` that raises is logged as `lifecycle.resource.stop_failed`
+and shutdown continues with the next resource. Shutdown does not abort on the first close error.
+Close each client with `_close_resource` in `_teardown_by_reverse_topological_order`, in the
+reverse of `AppClients` field order. Do not nest `try` / `finally` around those calls. The demo
+starts `GithubClient` (rate-limit probe) on the way in and stops it in teardown after the run
+returns.
+
+The log manager is flushed last, after every close, and outside `_close_resource`. Everything
+else logs through it, so draining it earlier would discard the failure record. A failed flush
+still propagates.
 
 ## SIGTERM
 

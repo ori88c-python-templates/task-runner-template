@@ -16,7 +16,8 @@ under test, then one file per feature.
 config/          app_config, github_report_config
 clients/         github/github_client (start, stop, search, authorization)
 services/        github/github_adapter, report/csv_report_writer
-lifecycle/       lifecycle_manager (task runner, teardown, CSV file, asyncio handler, SIGTERM)
+lifecycle/       lifecycle_manager (task runner, teardown, stop failure, CSV file,
+                 asyncio handler, SIGTERM)
 task_runner/     task_runner (adapter then writer, log bracketing)
 logger/          log_manager, asyncio_exception_handler, sys_excepthook,
                  stdlib_log_handler, stdlib_log_bridge

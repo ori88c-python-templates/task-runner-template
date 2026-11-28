@@ -36,5 +36,6 @@ This package sits below `task_runner/` and above `services/`, so it can name the
 services without either layering violation.
 
 Add a field per client or service. `AppClients` field order is startup order, and shutdown is
-that order reversed. `AppServices` fields are not started. The demo declares `AppClients.github`
+that order reversed: each client is closed through `_close_resource` in reverse field order.
+`AppServices` fields are not started. The demo declares `AppClients.github`
 and `AppServices.github_adapter` plus `csv_report_writer`.

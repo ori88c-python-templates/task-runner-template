@@ -27,6 +27,9 @@ Shared fixtures go in the nearest `conftest.py`. `sink` and `log_manager` live i
 `tests/load_app_config.py`, which never reads the working directory's `.env`; never call
 `AppConfig()` in a test. Lifecycle tests build `LifecycleManager(load_app_config(env_file),
 stream=sink, github=mock_github().github)` and enter `create_task_runner()` directly.
+The stop-failure test is the exception: `create_task_runner()` builds a real `GithubClient`,
+so that test builds `AppState` with `AsyncMock(spec=GithubClient)` and calls
+`_teardown_by_reverse_topological_order` directly. For the other lifecycle tests,
 `GITHUB_REPORT__OUTPUT_DIR_PATH` in that env file points at a temp directory. The mock SDK is
 the client test double: the manager still constructs `GithubClient` with its own child logger.
 They never call

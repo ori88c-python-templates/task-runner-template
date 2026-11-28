@@ -2,7 +2,7 @@
 
 import asyncio
 import sys
-from collections.abc import AsyncGenerator, Generator
+from collections.abc import AsyncGenerator, Awaitable, Callable, Generator
 from contextlib import asynccontextmanager, contextmanager
 from typing import Any, BinaryIO, Final
 
@@ -204,15 +204,37 @@ class LifecycleManager:
     async def _teardown_by_reverse_topological_order(self, app_state: AppState) -> None:
         """Release every resource, in the exact reverse of the startup order.
 
-        A resource is closed only once everything that might still call it is gone. Give
-        each client's ``stop()`` its own ``try`` / ``finally`` so one failure cannot leak
-        the rest. The log manager is flushed last, since everything else logs through it.
+        A resource is closed only once everything that might still call it is gone.
+
+        Each close is independent. ``_close_resource`` logs a failure and returns, so
+        one resource that does not close does not skip the rest and does not add
+        another ``finally`` level. The log manager is flushed last, outside that
+        helper. It is what everything else logs through, so draining it earlier would
+        discard the failure record. A failed flush still propagates: there is no
+        later logger to report it.
 
         Args:
             app_state: The state being torn down.
         """
         self._logger.info("lifecycle.resources.tearing_down")
+        await self._close_resource("github", app_state.clients.github.stop)
+        app_state.log_manager.flush()
+
+    async def _close_resource(
+        self,
+        resource: str,
+        close: Callable[[], Awaitable[None]],
+    ) -> None:
+        """Close one resource and keep shutting down if it fails.
+
+        ``Exception`` is caught. ``CancelledError`` and ``KeyboardInterrupt`` are
+        ``BaseException`` and still propagate.
+
+        Args:
+            resource: Short name stamped on the failure log, such as ``"github"``.
+            close: The resource's ``stop`` coroutine function, already bound.
+        """
         try:
-            await app_state.clients.github.stop()
-        finally:
-            app_state.log_manager.flush()
+            await close()
+        except Exception:
+            self._logger.exception("lifecycle.resource.stop_failed", resource=resource)
