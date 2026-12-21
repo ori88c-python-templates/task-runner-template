@@ -43,7 +43,7 @@ Based on the [FastAPI polyrepo template](https://github.com/ori88c-python-templa
 - **Nested Pydantic config** ⚙️: `AppConfig` composes resource-specific models. Invalid config — including an unknown key in `.env` — fails at startup, before a single client is constructed.
 - **Structured JSON logging** 📡: Every line carries prod-grade fields (`app`, `instance`, `env`, `app.version`). Each component gets a named child logger with its own `context`; third-party SDK warnings from stdlib `logging` are bridged into the same JSON stream.
 - **Tests from day 1** 🧪: In-process unit tests cover config, logging, the GitHub client and services, the `TaskRunner`, and the lifecycle including the SIGTERM path. Integration and e2e trees hit the real GitHub API (CI sets `GITHUB_REPORT__TOKEN` from `secrets.GITHUB_TOKEN`).
-- **Cursor rules that keep the conventions** 🤖: Checked-in [`.cursor/rules`](.cursor/rules) encode layers, logging, tests, and config so AI-assisted edits copy this architecture instead of inventing a new one.
+- **Cursor rules that keep the conventions** 🤖: [`AGENTS.md`](AGENTS.md) is the index an agent reads first. [`.cursor/rules`](.cursor/rules) holds the rules, so AI-assisted edits copy this architecture instead of inventing a new one.
 - **Production-shaped ops** 🚢: Non-root multi-stage image whose default command runs the task, and GitHub Actions CI.
 - **Supply-chain hygiene** 🔒: SHA-pinned Actions, weekly Dependabot for the `uv` lockfile and GitHub Actions, and a separate `uv audit` workflow on push/PR plus a weekly schedule so a CVE published while `main` is idle still fails the Audit badge.
 

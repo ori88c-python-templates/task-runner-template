@@ -1,12 +1,12 @@
 ---
-description: Dicts are value_by_key; sorted lists use asc_by_/desc_by_; loops, predicates, and lookups stay one name each
+description: Local names, loops, conditions, lookups, and comments replaced by a name of at most five words
 globs: src/**/*.py,tests/**/*.py
 alwaysApply: false
 ---
 
-# Variable naming
+# Local code
 
-A name states the hidden assumption: what a dict maps, which way a list is ordered, and what a loop walks. Filenames are `file-naming.mdc`.
+A name states the hidden assumption: what a dict maps, which way a list is ordered, what a loop walks, and what a comment would have said. A nested loop becomes its own function. Filenames are `file-naming.mdc`.
 
 ## Dicts
 
@@ -128,4 +128,40 @@ if candidate_identity in account_identities:
 permissions_by_identity = permissions_by_identity_by_account[account_id]
 permissions = permissions_by_identity[identity_id]
 grant(permissions)
+```
+
+## Names instead of comments
+
+If a name of at most five words can fully say what a comment was going to say, use the name and do not add the comment. One named collection per category, then a concatenation, replaces one collection with a comment marking each category.
+
+```python
+# BAD - comments are doing the naming
+credential_paths: Final = (
+    # Windows browser stores
+    r"C:\Users\Default\AppData\Local\Google\Chrome\User Data\Default\Login Data",
+    r"C:\Users\Default\AppData\Roaming\Mozilla\Firefox\Profiles",
+    # Linux browser stores
+    "~/.config/google-chrome/Default/Login Data",
+    "~/.mozilla/firefox",
+    # macOS browser stores
+    "~/Library/Application Support/Google/Chrome/Default/Login Data",
+    "~/Library/Application Support/Firefox/Profiles",
+)
+
+# GOOD
+windows_browser_stores: Final = (
+    r"C:\Users\Default\AppData\Local\Google\Chrome\User Data\Default\Login Data",
+    r"C:\Users\Default\AppData\Roaming\Mozilla\Firefox\Profiles",
+)
+linux_browser_stores: Final = (
+    "~/.config/google-chrome/Default/Login Data",
+    "~/.mozilla/firefox",
+)
+macos_browser_stores: Final = (
+    "~/Library/Application Support/Google/Chrome/Default/Login Data",
+    "~/Library/Application Support/Firefox/Profiles",
+)
+browser_credential_stores: Final = (
+    windows_browser_stores + linux_browser_stores + macos_browser_stores
+)
 ```
