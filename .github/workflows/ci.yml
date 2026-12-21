@@ -42,22 +42,34 @@ jobs:
         run: uv run lint-imports
 
   test:
-    name: Test
+    name: Test / ${{ matrix.category }}
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - category: unit
+            paths: tests/unit
+          - category: integration
+            paths: tests/integration
+          - category: e2e
+            paths: tests/e2e
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: "3.14"
+          enable-cache: true
+          save-cache: false
 
       - name: Install dependencies
         run: uv sync --frozen
 
       - name: pytest
         env:
-          GITHUB_REPORT__TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: uv run pytest --tb=short -q
+          GITHUB_REPORT__TOKEN: ${{ (matrix.category == 'integration' || matrix.category == 'e2e') && secrets.GITHUB_TOKEN || '' }}
+        run: uv run pytest ${{ matrix.paths }} --tb=short -v
 
   image:
     name: Image
