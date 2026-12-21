@@ -356,12 +356,9 @@ explaining itself.
 
 ## Pre-commit hooks
 
-The same four commands, plus `uv audit --locked --preview-features audit-command`, run on
-`git commit` via [pre-commit](https://pre-commit.com/). Format in the hook is
-`ruff format --check .`, so an unformatted tree fails the commit instead of rewriting it.
-The audit hook needs a network to fetch advisories. A CVE published while `main` is idle
-is still caught by the weekly Audit workflow, because the lock does not change when the
-advisory appears.
+The same four commands run on `git commit` via [pre-commit](https://pre-commit.com/).
+Format in the hook is `ruff format --check .`, so an unformatted tree fails the commit
+instead of rewriting it.
 
 After `uv sync`, install the hook once:
 
