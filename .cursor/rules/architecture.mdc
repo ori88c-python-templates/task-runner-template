@@ -34,9 +34,10 @@ violation.
 `state/` sits below `task_runner/` so the runner can import `AppServices` without importing
 `lifecycle/` (that would be an upward import). `models/`, `config/`, `logger/` and
 `distribution/` are cross-cutting: any layer may import them, they import no layer.
-`distribution/` sits below `logger/` because the composition root looks up
-`installed_app_version` and injects it; `LogManager` only stamps the string. The log `app`
-identity (`APP_NAME`) lives in `config/app_consts.py`.
+`distribution/` sits below `logger/` because `ProcessIdentity` calls
+`installed_app_version` when the caller omits `app_version`. `LogManager` only copies
+the four identity fields. The log `app` identity (`APP_NAME`) lives in
+`config/app_consts.py`. The composition root passes `APP_NAME` on `ProcessIdentity`.
 
 Check the direction before adding an import. If a lower layer needs something from a higher one,
 the design is wrong: move the shared piece down, or pass it in through the constructor.

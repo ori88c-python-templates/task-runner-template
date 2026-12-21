@@ -4,7 +4,8 @@ import io
 
 import pytest
 
-from app.config import Environment, LoggerConfig, LogLevel
+from app.config import LoggerConfig, LogLevel
+from app.logger import ProcessIdentity
 from app.logger.log_manager import LogManager
 from tests.log_records import read_records
 from tests.unit.logger.log_manager.helpers import ManagerFactory
@@ -37,11 +38,11 @@ def test_records_at_or_above_the_minimum_level_are_emitted(
     assert record["msg"] == "some.event"
 
 
-def test_the_default_minimum_level_is_info(sink: io.BytesIO) -> None:
+def test_the_default_minimum_level_is_info(
+    sink: io.BytesIO, process_identity: ProcessIdentity
+) -> None:
     """A LoggerConfig with nothing set drops debug but keeps info."""
-    log = LogManager(
-        LoggerConfig(), env=Environment.DEV, app_version="0.1.0", stream=sink
-    ).get_child_logger("UsersService")
+    log = LogManager(LoggerConfig(), process_identity, stream=sink).get_child_logger("UsersService")
 
     log.debug("dropped")
     log.info("kept")
@@ -62,7 +63,9 @@ def test_every_level_passes_when_the_minimum_is_debug(
     assert [record["level"] for record in read_records(sink)] == ALL_METHODS
 
 
-def test_two_managers_with_different_levels_do_not_interfere() -> None:
+def test_two_managers_with_different_levels_do_not_interfere(
+    process_identity: ProcessIdentity,
+) -> None:
     """No shared configuration means no cross-talk between managers.
 
     This is the property a ``structlog.configure()``-based design cannot offer, and the
@@ -71,14 +74,12 @@ def test_two_managers_with_different_levels_do_not_interfere() -> None:
     verbose_sink, quiet_sink = io.BytesIO(), io.BytesIO()
     verbose = LogManager(
         LoggerConfig(MIN_LOG_LEVEL=LogLevel.DEBUG),
-        env=Environment.DEV,
-        app_version="0.1.0",
+        process_identity,
         stream=verbose_sink,
     )
     quiet = LogManager(
         LoggerConfig(MIN_LOG_LEVEL=LogLevel.ERROR),
-        env=Environment.DEV,
-        app_version="0.1.0",
+        process_identity,
         stream=quiet_sink,
     )
 
@@ -90,19 +91,17 @@ def test_two_managers_with_different_levels_do_not_interfere() -> None:
     assert quiet_sink.getvalue() == b""
 
 
-def test_managers_write_only_to_their_own_stream() -> None:
+def test_managers_write_only_to_their_own_stream(process_identity: ProcessIdentity) -> None:
     """Each manager owns its stream; records never leak into another's."""
     first_sink, second_sink = io.BytesIO(), io.BytesIO()
     first = LogManager(
         LoggerConfig(MIN_LOG_LEVEL=LogLevel.DEBUG),
-        env=Environment.DEV,
-        app_version="0.1.0",
+        process_identity,
         stream=first_sink,
     )
     second = LogManager(
         LoggerConfig(MIN_LOG_LEVEL=LogLevel.DEBUG),
-        env=Environment.DEV,
-        app_version="0.1.0",
+        process_identity,
         stream=second_sink,
     )
 

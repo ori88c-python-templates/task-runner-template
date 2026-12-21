@@ -1,19 +1,26 @@
 """Process identity fields stamped on every LogManager record."""
 
 import socket
+from dataclasses import replace
 from io import BytesIO
 
 from app.config import APP_NAME, Environment, LoggerConfig, LogLevel
+from app.distribution import installed_app_version
+from app.logger import ProcessIdentity
 from app.logger.log_manager import LogManager
 from tests.log_records import read_records
 
 
-def test_every_record_carries_resource_fields(sink: BytesIO) -> None:
-    """env, app, instance, and app.version are present with their gold-standard values."""
+def test_omitted_defaults_stamp_the_host_and_installed_version(
+    sink: BytesIO, process_identity: ProcessIdentity
+) -> None:
+    """Leaving instance and app_version unset fills both from their factories."""
     log = LogManager(
         LoggerConfig(MIN_LOG_LEVEL=LogLevel.DEBUG),
-        env=Environment.STAGING,
-        app_version="9.9.9",
+        ProcessIdentity(
+            env=Environment.STAGING,
+            app_name=process_identity.app_name,
+        ),
         stream=sink,
     ).get_child_logger("UsersService")
 
@@ -23,22 +30,37 @@ def test_every_record_carries_resource_fields(sink: BytesIO) -> None:
     assert record["env"] == Environment.STAGING.value
     assert record["app"] == APP_NAME
     assert record["instance"] == socket.gethostname()
+    assert record["app.version"] == installed_app_version()
+
+
+def test_explicit_instance_and_version_are_stamped(
+    sink: BytesIO, process_identity: ProcessIdentity
+) -> None:
+    """A caller-supplied host and version replace both defaults."""
+    log = LogManager(
+        LoggerConfig(MIN_LOG_LEVEL=LogLevel.DEBUG),
+        replace(process_identity, app_version="9.9.9", instance="worker-1"),
+        stream=sink,
+    ).get_child_logger("UsersService")
+
+    log.info("user.created")
+
+    (record,) = read_records(sink)
+    assert record["instance"] == "worker-1"
     assert record["app.version"] == "9.9.9"
 
 
-def test_two_managers_do_not_share_env(sink: BytesIO) -> None:
+def test_two_managers_do_not_share_env(sink: BytesIO, process_identity: ProcessIdentity) -> None:
     """A second manager's env does not leak into the first manager's records."""
     other_sink = BytesIO()
     first = LogManager(
         LoggerConfig(MIN_LOG_LEVEL=LogLevel.DEBUG),
-        env=Environment.DEV,
-        app_version="0.1.0",
+        process_identity,
         stream=sink,
     )
     second = LogManager(
         LoggerConfig(MIN_LOG_LEVEL=LogLevel.DEBUG),
-        env=Environment.PROD,
-        app_version="0.1.0",
+        replace(process_identity, env=Environment.PROD),
         stream=other_sink,
     )
 

@@ -1,8 +1,6 @@
 """Construction of named, structured child loggers without any global state."""
 
 import json
-import socket
-import sys
 from types import MappingProxyType
 from typing import Any, BinaryIO, Final
 
@@ -10,7 +8,8 @@ import structlog
 from structlog.processors import NAME_TO_LEVEL
 from structlog.typing import EventDict, FilteringBoundLogger, Processor, WrappedLogger
 
-from app.config import APP_NAME, Environment, LoggerConfig
+from app.config import LoggerConfig
+from app.logger.process_identity import ProcessIdentity
 
 _TIMESTAMP_KEY: Final = "ts"
 _MESSAGE_KEY: Final = "msg"
@@ -27,38 +26,39 @@ class LogManager:
     Built with ``structlog.wrap_logger()``, never ``structlog.configure()``, so it holds no
     global state. One per process by wiring, not a singleton: tests build as many as they
     like. Records are encoded to UTF-8 in the renderer, so output does not depend on the
-    platform locale, and every record is stamped with ``env``, ``app``, ``instance`` and
-    ``app.version``. The reasoning lives in ``src/app/logger/README.md``.
+    platform locale. Every record is also stamped with process identity: ``env``, ``app``,
+    ``instance``, and ``app.version``. Those keys come from the ``ProcessIdentity`` the
+    caller built. This class does not read the host name or the installed version.
+    The reasoning lives in ``src/app/logger/README.md``.
     """
 
     def __init__(
         self,
         config: LoggerConfig,
-        env: Environment,
-        app_version: str,
-        stream: BinaryIO | None = None,
+        identity: ProcessIdentity,
+        stream: BinaryIO,
     ) -> None:
-        """Build the shared logging pipeline from configuration.
+        """Build the shared logging pipeline from configuration and identity.
 
         Args:
             config: Logging settings. ``MIN_LOG_LEVEL`` is already constrained to
                 structlog's canonical level names by :class:`~app.config.logger_config.LogLevel`,
                 so the lookup below cannot fail.
-            env: Deployment environment. Bound to the ``env`` key as its string value.
-            app_version: Installed distribution version. The composition root looks
-                this up once and injects it; this class only stamps the string.
-            stream: Binary stream to write records to. Defaults to stdout. Tests pass a
-                ``BytesIO`` or an open file to capture output; production has no reason
-                to pass anything.
+            identity: Process fields stamped on every record. The caller builds this.
+                This class only copies the values.
+            stream: Binary stream that receives every record. Required: this class does
+                not choose stdout. Tests pass a ``BytesIO`` or an open file.
+                ``LifecycleManager`` passes ``sys.stdout.buffer`` when ``stream``
+                is omitted.
         """
-        self._stream: Final = stream if stream is not None else sys.stdout.buffer
+        self._stream: Final = stream
         self._writer: Final = structlog.BytesLogger(self._stream)
         self._resource_fields: Final = MappingProxyType(
             {
-                _ENV_KEY: env.value,
-                _APP_KEY: APP_NAME,
-                _INSTANCE_KEY: socket.gethostname(),
-                _APP_VERSION_KEY: app_version,
+                _ENV_KEY: identity.env.value,
+                _APP_KEY: identity.app_name,
+                _INSTANCE_KEY: identity.instance,
+                _APP_VERSION_KEY: identity.app_version,
             }
         )
         self._processors: Final = self._build_processors()

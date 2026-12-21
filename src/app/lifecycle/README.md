@@ -35,7 +35,10 @@ a logger, which is what makes the rest of the codebase free of global state and 
 patching.
 
 `LifecycleManager` is a class rather than a set of functions because every construction step wants
-the same two things, the configuration and a logger.
+the same two things, the configuration and a logger. It builds a `ProcessIdentity`, then a
+`LogManager` and child logger in `__init__`, so each step can report what it is doing.
+`LogManager` requires the stream. When `stream` is omitted, this manager passes
+`sys.stdout.buffer`.
 
 ## The run context
 

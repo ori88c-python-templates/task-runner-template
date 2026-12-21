@@ -18,16 +18,21 @@ Structured JSON logging built on [structlog](https://www.structlog.org/).
 ## Belongs here
 
 - `LogManager`, which hands out named child loggers via `get_child_logger(name)`.
+- `ProcessIdentity`, the `env`, `app_name`, `instance`, and `app_version` stamped on
+  every record. The caller builds it. `instance` and `app_version` fill themselves
+  when omitted.
 - The asyncio and `sys.excepthook` factories, and the stdlib bridge: `StdlibLogHandler`
   (rewrites stdlib `LogRecord`s as JSON) and `install_stdlib_log_bridge` (attaches it to the
   root logger).
 
-Callers import `from app.logger import LogManager`.
+Callers import `from app.logger import LogManager, ProcessIdentity`.
 
 ## Does not belong here
 
 - `LoggerConfig`. Leaf modules still import it from `app.config`, not from this
   package's `__init__.py`.
+- Choosing stdout. `LifecycleManager` passes `sys.stdout.buffer` when `stream`
+  is omitted. `LogManager` requires the stream and does not choose one.
 
 ## Rule
 
@@ -43,7 +48,8 @@ class UsersService:
 
 
 # in the composition root
-log_manager = LogManager(config.logger, env=config.ENV, app_version=app_version)
+identity = ProcessIdentity(env=config.ENV, app_name=APP_NAME)
+log_manager = LogManager(config.logger, identity, stream=sys.stdout.buffer)
 users_service = UsersService(log_manager.get_child_logger("UsersService"))
 ```
 
@@ -52,8 +58,8 @@ users_service = UsersService(log_manager.get_child_logger("UsersService"))
 A field that holds for a stretch of the run, such as the batch being processed, is bound once with
 `structlog.contextvars.bound_contextvars` in a `with` block. The processor chain runs
 `structlog.contextvars.merge_contextvars` first, so every child logger inside the block — service,
-client — includes it. `env`, `app`, `instance`, and `app.version` are stamped by `LogManager` on
-every record and are never passed at the call site.
+client — includes it. `env`, `app`, `instance`, and `app.version` are copied from
+`ProcessIdentity` onto every record and are never passed at the call site.
 
 This is enforced by [.cursor/rules/logging.mdc](../../../.cursor/rules/logging.mdc).
 
@@ -122,17 +128,16 @@ One JSON object per line, on stdout:
   stay immediately before the renderer since earlier processors read the `event` key.
 - `context` — the name passed to `get_child_logger`, i.e. the component that emitted the record.
 - `level` — the canonical level name.
-- `env` — `AppConfig.ENV` (`local` / `dev` / `staging` / `prod`). Passed into `LogManager`, not
-  read from `LoggerConfig`.
-- `app` — `APP_NAME` in [`app_consts.py`](../config/app_consts.py). Hardcoded identity; not
-  overridable in `.env`.
-- `instance` — `socket.gethostname()` once when the manager is constructed. In a Kubernetes Job
-  that is the Pod name, unique per run and per retry.
-- `app.version` — injected by the composition root from `app.distribution`
-  (`installed_app_version`). Installed metadata for the dist that provides the
-  `app` import (`importlib.metadata`, populated from `pyproject.toml` at
-  install). Not a string parsed from the toml file at runtime. `LogManager`
-  only stamps the string it is given, same as `env`.
+- `env` — `ProcessIdentity.env` (`local` / `dev` / `staging` / `prod`). Not read from
+  `LoggerConfig`.
+- `app` — `ProcessIdentity.app_name`. Production passes `APP_NAME` from
+  [`app_consts.py`](../config/app_consts.py). Not overridable in `.env`.
+- `instance` — host name. `ProcessIdentity` fills `socket.gethostname()` when the caller
+  omits it. In a Kubernetes Job that is the Pod name, unique per run and per retry.
+- `app.version` — `ProcessIdentity` fills `installed_app_version()` when the caller omits
+  it. Installed metadata for the dist that provides the `app` import
+  (`importlib.metadata`, populated from `pyproject.toml` at install). Not a string
+  parsed from the toml file at runtime. `LogManager` only copies the four fields.
 
 Both renames happen once, in `LogManager._set_property_names()`.
 
@@ -155,11 +160,12 @@ something is a diagnostic, log it.
 
 ## Output stream
 
-`LogManager(config, env=..., app_version=..., stream=...)` takes the deployment
-`Environment`, the installed app version, and an optional binary stream, defaulting
-to `sys.stdout.buffer`. Production looks the version up once and injects it; it
-passes nothing for the stream. Tests pass a `BytesIO` or an open file, which is how
-the suite asserts against real bytes instead of a mocked writer.
+`LogManager(config, identity, stream)` takes the logger config, a `ProcessIdentity`,
+and a required binary stream. `LogManager` does not choose stdout.
+`LifecycleManager` passes `sys.stdout.buffer` when `stream` is omitted.
+Production builds `ProcessIdentity(env=..., app_name=APP_NAME)` and lets `instance`
+and `app_version` fill themselves. Tests pass a `BytesIO` or an open file, which is
+how the suite asserts against real bytes instead of a mocked writer.
 
 `flush()` drains the stream. Records are already flushed as they are written, so it only matters on
 graceful shutdown. It does not close the stream — `LogManager` does not own stdout.

@@ -11,7 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from app.config import Environment, LoggerConfig, LogLevel
+from app.config import LoggerConfig, LogLevel
+from app.logger import ProcessIdentity
 from app.logger.log_manager import LogManager
 from tests.log_records import read_records
 from tests.unit.logger.log_manager.helpers import ManagerFactory
@@ -21,11 +22,12 @@ EMOJI = "✓ 🚀"
 CJK = "日本語テキスト"
 
 
-def _log_to_file(path: Path, **fields: object) -> bytes:
+def _log_to_file(path: Path, identity: ProcessIdentity, **fields: object) -> bytes:
     """Write one record to ``path`` and return the raw bytes it produced.
 
     Args:
         path: File to write to. Opened in binary mode, as the manager expects.
+        identity: Process fields stamped on the record.
         **fields: Keyword arguments passed straight through to the log call.
 
     Returns:
@@ -34,8 +36,7 @@ def _log_to_file(path: Path, **fields: object) -> bytes:
     with path.open("wb") as handle:
         manager = LogManager(
             LoggerConfig(MIN_LOG_LEVEL=LogLevel.DEBUG),
-            env=Environment.DEV,
-            app_version="0.1.0",
+            identity,
             stream=handle,
         )
         manager.get_child_logger("UsersService").info("user.created", **fields)
@@ -44,9 +45,11 @@ def _log_to_file(path: Path, **fields: object) -> bytes:
     return path.read_bytes()
 
 
-def test_non_ascii_values_are_written_as_literal_utf8(tmp_path: Path) -> None:
+def test_non_ascii_values_are_written_as_literal_utf8(
+    tmp_path: Path, process_identity: ProcessIdentity
+) -> None:
     r"""No ``\uXXXX`` escaping: the bytes on disk are the characters themselves."""
-    raw = _log_to_file(tmp_path / "app.log", name=HEBREW, mark=EMOJI, text=CJK)
+    raw = _log_to_file(tmp_path / "app.log", process_identity, name=HEBREW, mark=EMOJI, text=CJK)
 
     assert rb"\u" not in raw
     assert HEBREW.encode("utf-8") in raw
@@ -54,9 +57,11 @@ def test_non_ascii_values_are_written_as_literal_utf8(tmp_path: Path) -> None:
     assert CJK.encode("utf-8") in raw
 
 
-def test_bytes_on_disk_decode_and_round_trip_exactly(tmp_path: Path) -> None:
+def test_bytes_on_disk_decode_and_round_trip_exactly(
+    tmp_path: Path, process_identity: ProcessIdentity
+) -> None:
     """Reading the file back yields the original strings, not mangled ones."""
-    raw = _log_to_file(tmp_path / "app.log", name=HEBREW, mark=EMOJI, text=CJK)
+    raw = _log_to_file(tmp_path / "app.log", process_identity, name=HEBREW, mark=EMOJI, text=CJK)
 
     record = json.loads(raw.decode("utf-8"))
     assert record["name"] == HEBREW
@@ -64,18 +69,22 @@ def test_bytes_on_disk_decode_and_round_trip_exactly(tmp_path: Path) -> None:
     assert record["text"] == CJK
 
 
-def test_no_byte_order_mark_or_replacement_characters(tmp_path: Path) -> None:
+def test_no_byte_order_mark_or_replacement_characters(
+    tmp_path: Path, process_identity: ProcessIdentity
+) -> None:
     """A BOM or a lossy substitution would break downstream JSON parsers."""
-    raw = _log_to_file(tmp_path / "app.log", name=HEBREW)
+    raw = _log_to_file(tmp_path / "app.log", process_identity, name=HEBREW)
 
     assert not raw.startswith(b"\xef\xbb\xbf")
     assert b"?" not in raw
     assert "\ufffd" not in raw.decode("utf-8")
 
 
-def test_file_ends_with_a_newline_per_record(tmp_path: Path) -> None:
+def test_file_ends_with_a_newline_per_record(
+    tmp_path: Path, process_identity: ProcessIdentity
+) -> None:
     """Newline-delimited JSON needs the delimiter, including on the last line."""
-    raw = _log_to_file(tmp_path / "app.log", name=HEBREW)
+    raw = _log_to_file(tmp_path / "app.log", process_identity, name=HEBREW)
 
     assert raw.endswith(b"\n")
     assert raw.count(b"\n") == 1

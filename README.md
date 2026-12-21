@@ -155,7 +155,7 @@ Star counts move. The log from a run is under [Run](#run).
 | `src/app/lifecycle/` | The composition root: `LifecycleManager`, startup, teardown, SIGTERM |
 | `src/app/task_runner/` | `TaskRunner`: orchestrates the services of one run |
 | `src/app/state/` | Typed `AppState`, `AppClients`, and `AppServices` |
-| `src/app/logger/` | `LogManager`, the factory for injectable structured child loggers |
+| `src/app/logger/` | `LogManager` and `ProcessIdentity`: injectable structured child loggers |
 | `src/app/distribution/` | Installed dist metadata for the `app` import (`app.version`) |
 | `src/app/models/` | Shared models. The demo's `GithubRepoInfo` is a `NamedTuple` |
 | `src/app/clients/` | Data access clients for databases, queues, external APIs, and SDKs |
@@ -219,12 +219,14 @@ The keys on it:
 
 - `context` — the component (`get_child_logger` name, or a bridge such as `stdlib`)
 - `env` — `local` / `dev` / `staging` / `prod`
-- `app` — fixed `APP_NAME`, not an env var
-- `instance` — hostname of this process; in a Kubernetes Job, the Pod name, unique per run
-- `app.version` — installed distribution version, injected by the composition root
+- `app` — `ProcessIdentity.app_name`. Production passes the fixed `APP_NAME`, not an env var
+- `instance` — host name, filled by `ProcessIdentity` when the caller omits it; in a
+  Kubernetes Job, the Pod name, unique per run
+- `app.version` — filled by `ProcessIdentity` when omitted
 - `level`, `ts` (UTC, `Z` suffix), `msg`
 
-`LogManager` receives a `LoggerConfig` and hands out children through `get_child_logger(name)`.
+`LogManager` receives a `LoggerConfig` and a `ProcessIdentity`, and hands out children
+through `get_child_logger(name)`.
 Components take a logger in `__init__` and never call a global one.
 
 An uncaught exception (`sys.excepthook`), an unhandled asyncio error, and warnings that

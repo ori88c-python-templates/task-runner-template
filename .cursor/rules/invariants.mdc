@@ -12,9 +12,10 @@ Business logic never goes into `main.py`: it goes into a service, and its order 
 In `src/app/` except `lifecycle/` and `main.py`: never construct `AppConfig`, clients, services,
 `TaskRunner`, or `LogManager`. Declare them on `__init__`.
 
-No module-level I/O objects or `structlog.configure()`. Process-wide hooks (`sys.excepthook`, the
-root stdlib logger, signal handlers, the loop exception handler) are installed only by
-`LifecycleManager`.
+No module-level I/O objects or `structlog.configure()`. `LogManager` requires the stream and does
+not default it. When `stream` is omitted, `LifecycleManager` passes `sys.stdout.buffer`.
+Process-wide hooks (`sys.excepthook`, the root stdlib logger, signal handlers, the loop exception
+handler) are installed only by `LifecycleManager`.
 
 `LifecycleManager.__init__` does not gain a parameter per setting. A deployment value belongs on
 its config model; the composition root reads `app_config` and passes that value down. The

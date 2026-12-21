@@ -6,9 +6,9 @@ from typing import cast
 from unittest.mock import AsyncMock
 
 from app.clients import GithubClient
-from app.distribution import installed_app_version
+from app.config import APP_NAME
 from app.lifecycle import LifecycleManager
-from app.logger import LogManager
+from app.logger import LogManager, ProcessIdentity
 from app.services import CsvReportWriter, GithubAdapter
 from app.state import AppClients, AppServices, AppState
 from tests.load_app_config import load_app_config
@@ -58,8 +58,10 @@ async def test_failed_github_stop_is_logged_and_shutdown_continues(tmp_path: Pat
         ),
         log_manager=LogManager(
             config.logger,
-            env=config.ENV,
-            app_version=installed_app_version(),
+            ProcessIdentity(
+                env=config.ENV,
+                app_name=APP_NAME,
+            ),
             stream=sink,
         ),
     )

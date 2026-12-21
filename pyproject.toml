@@ -131,6 +131,6 @@ layers = [
     "clients",                # data access
     "models",                 # cross-cutting, depend on nothing
     "logger",                 # cross-cutting
-    "distribution",           # installed dist that provides app; logger stamps the version
+    "distribution",           # installed dist that provides app; ProcessIdentity fills the version
     "config",
 ]

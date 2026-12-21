@@ -6,8 +6,8 @@ from types import TracebackType
 
 import pytest
 
-from app.config import Environment, LoggerConfig, LogLevel
-from app.logger import LogManager, StdlibLogHandler
+from app.config import LoggerConfig, LogLevel
+from app.logger import LogManager, ProcessIdentity, StdlibLogHandler
 from tests.log_records import read_records
 
 type ExcInfo = tuple[type[BaseException], BaseException, TracebackType | None]
@@ -75,14 +75,14 @@ def test_record_is_structured_json_naming_its_stdlib_logger(
 )
 def test_library_defined_levels_round_down_to_a_canonical_level(
     sink: BytesIO,
+    process_identity: ProcessIdentity,
     levelno: int,
     expected: str,
 ) -> None:
     """A level structlog does not know maps to the canonical level below it."""
     debug_manager = LogManager(
         LoggerConfig(MIN_LOG_LEVEL=LogLevel.DEBUG),
-        env=Environment.DEV,
-        app_version="0.1.0",
+        process_identity,
         stream=sink,
     )
     handler = StdlibLogHandler(debug_manager.get_child_logger("stdlib"))

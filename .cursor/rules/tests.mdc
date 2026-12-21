@@ -21,9 +21,9 @@ in-process double. End-to-end is the whole process: `python -m app.main` in a su
 asserting on its exit code, JSON lines, and the CSV file. Both trees have a GitHub case
 and need a network. `tests/conftest.py` marks both trees with their name.
 
-Shared fixtures go in the nearest `conftest.py`. `sink` and `log_manager` live in
-`tests/conftest.py`. Read a `sink` back with `tests/log_records.py` (`read_records`,
-`read_messages`) rather than a local copy. Build config with
+Shared fixtures go in the nearest `conftest.py`. `sink`, `process_identity`, and
+`log_manager` live in `tests/conftest.py`. Read a `sink` back with `tests/log_records.py`
+(`read_records`, `read_messages`) rather than a local copy. Build config with
 `tests/load_app_config.py`, which never reads the working directory's `.env`; never call
 `AppConfig()` in a test. Lifecycle tests build `LifecycleManager(load_app_config(env_file),
 stream=sink, github=mock_github().github)` and enter `create_task_runner()` directly.
@@ -52,7 +52,11 @@ Fixtures are the test composition root: construct dependencies and pass them in.
 monkeypatch.setattr(sys, "stdout", fake)
 
 # GOOD - inject the stream
-manager = LogManager(config, env=Environment.DEV, app_version="0.1.0", stream=io.BytesIO())
+manager = LogManager(
+    config,
+    ProcessIdentity(env=Environment.DEV, app_name=APP_NAME, app_version="0.1.0"),
+    stream=io.BytesIO(),
+)
 
 # BAD - private that belongs on __init__
 adapter._github_client = fake_github

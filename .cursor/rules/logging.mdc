@@ -45,7 +45,8 @@ Never: `structlog.configure()`, `logging.getLogger(__name__)` for the app's own 
 module-level logger, or a component constructing its own `LogManager`. `bound_contextvars` is
 allowed: it writes task-scoped fields and the `with` block unbinds them. `configure()` is the
 process-wide pipeline setup that stays forbidden. Do not log `env`, `app`, `instance`, or
-`app.version` as call-site kwargs; the manager stamps them.
+`app.version` as call-site kwargs. Those live on `ProcessIdentity`, which the composition
+root builds and passes to `LogManager`.
 
 ## Third-party libraries
 
